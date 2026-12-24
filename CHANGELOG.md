@@ -1,3 +1,25 @@
+## 2.1.1
+
+Fixes for documents that couldn't be read back, or were read back with different values:
+
+- Map keys are now quoted when they can't be written as plain strings (`#general`, `*.dart`, `a: b`, an empty key...).
+  - Note: `String` keys that look like a number, boolean or null are now quoted: `{'1': 'a'}` is written as `"1": "a"`.
+- Unquoted strings: now also quotes strings starting with a quote, `!` or a backtick, document markers (`---` and `...`),
+  and strings that are read as other types (`1e5`, `0x1F`, `0o17`, `+1`, `.inf`, `.nan`, `True`, `NULL`...).
+- Multiline strings:
+  - Preserve all the line breaks at the end of the text (using `|+`).
+  - Texts that start with a space, or that have only line breaks, are now written in double quotes.
+  - A multiline text that is the whole document is now indented, allowing lines like `---`.
+- Strings with `\r`, control characters, or other characters that need to be escaped are now written in double quotes,
+  regardless of the `QuoteStyle`.
+- `double.nan` and `double.infinity` are now written as `.nan` and `.inf`.
+
+- lints: ^6.1.0
+- test: ^1.34.0
+- dependency_validator: ^5.1.1
+- coverage: ^1.16.2
+- yaml: ^3.1.4
+
 ## 2.1.0
 
 - Refactored string quoting: enhanced the handling of unquoted strings.
