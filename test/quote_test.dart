@@ -16,6 +16,14 @@ void main() {
       expect(StringNode.isValidUnquotedString("1.5"), isFalse);
       expect(StringNode.isValidUnquotedString("-1"), isFalse);
       expect(StringNode.isValidUnquotedString("-1.5"), isFalse);
+      expect(StringNode.isValidUnquotedString("+1"), isFalse);
+      expect(StringNode.isValidUnquotedString("12e4567"), isFalse);
+      expect(StringNode.isValidUnquotedString("0x1F"), isFalse);
+      expect(StringNode.isValidUnquotedString("0o17"), isFalse);
+      expect(StringNode.isValidUnquotedString("-.inf"), isFalse);
+      expect(StringNode.isValidUnquotedString(".nan"), isFalse);
+      expect(StringNode.isValidUnquotedString("1.2.3"), isTrue);
+      expect(StringNode.isValidUnquotedString("12e"), isTrue);
     });
 
     test("i18n", () {
@@ -30,6 +38,13 @@ void main() {
       expect(StringNode.isValidUnquotedString("@foo"), isFalse);
       expect(StringNode.isValidUnquotedString("foo@bar"), isTrue);
       expect(StringNode.isValidUnquotedString("foo @ bar"), isTrue);
+    });
+
+    test("quotes, exclamation mark and backtick", () {
+      for (final char in ['"', "'", '!', '`']) {
+        expect(StringNode.isValidUnquotedString("${char}foo"), isFalse);
+        expect(StringNode.isValidUnquotedString("foo$char"), isTrue);
+      }
     });
 
     test("question mark", () {
@@ -153,6 +168,8 @@ void main() {
       expect(StringNode.isValidUnquotedString("true"), isFalse);
       expect(StringNode.isValidUnquotedString("false"), isFalse);
       expect(StringNode.isValidUnquotedString("~"), isFalse);
+      expect(StringNode.isValidUnquotedString("True"), isFalse);
+      expect(StringNode.isValidUnquotedString("NULL"), isFalse);
     });
   });
 }

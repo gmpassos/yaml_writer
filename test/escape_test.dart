@@ -22,6 +22,24 @@ void _check(YamlWriter writer, String text) {
 
 void main() {
   group('Escape characters', () {
+    test("Check keys", () {
+      final map = {
+        for (final key in [
+          'plain key', 'a:b', 'https://dart.dev', '/users/{id}', //
+          '', ' a ', '#general', 'ratio #1', '*.dart', '@types', 'a: b',
+          '- a', '--- a', '[a]', '"a"', "'a'", '!a', r'\', 'a\nb', 'a\r\nb',
+          '1', '1e5', 'true', 'null',
+        ])
+          key: {key: key.length}
+      };
+
+      for (final quoteStyle in QuoteStyle.values) {
+        final writer =
+            YamlWriter.config(config: YamlWriterConfig(quoteStyle: quoteStyle));
+        expect(loadYaml(writer.write(map)), equals(map));
+      }
+    });
+
     test("Check escape", () {
       void checkEscape(YamlWriter writer) {
         _check(writer, r'I have slash \ here');
