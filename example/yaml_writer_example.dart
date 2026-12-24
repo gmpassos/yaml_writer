@@ -22,8 +22,8 @@ void main() {
 //   - 20
 //   - 30
 // desc: |-
-//     This is
-//     a multiline
-//     text
+//   This is
+//   a multiline
+//   text
 // enabled: true
 //

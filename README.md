@@ -41,14 +41,14 @@ OUTPUT:
 
 ```text
 name: "Joe"
-ids: 
+ids:
   - 10
   - 20
   - 30
 desc: |-
-    This is
-    a multiline
-    text
+  This is
+  a multiline
+  text
 enabled: true
 ```
 
@@ -56,6 +56,9 @@ enabled: true
 
 The writer will try to encode strings using the best format depending on the text,
 avoiding to escape `"` and using `|` for multiline texts.
+
+Strings that can't be represented in these formats, like the ones with control characters,
+are written in double quotes with escapes. Map keys are only quoted when needed.
 
 ## Encoding Objects
 

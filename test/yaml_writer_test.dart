@@ -1,4 +1,5 @@
 import 'package:test/test.dart';
+import 'package:yaml/yaml.dart';
 import 'package:yaml_writer/yaml_writer.dart';
 
 void main() {
@@ -335,6 +336,132 @@ plain key: 1
 "1": 5
 "a\nb":
   "*.dart": 6
+'''));
+    });
+
+    test('map keys with single quotes', () {
+      final yamlWriter = YamlWriter.config(
+        config: YamlWriterConfig(quoteStyle: QuoteStyle.singleQuote),
+      );
+
+      final yaml = yamlWriter.write({
+        '#general': 1,
+        "'a'": 2,
+        // Needs an escape, and single quotes don't allow it:
+        'a\nb': 3,
+      });
+
+      expect(yaml, equals(r"""
+'#general': 1
+'''a''': 2
+"a\nb": 3
+"""));
+    });
+
+    test('multiline', () {
+      final yaml = YamlWriter().write({
+        'none': 'l1\nl2',
+        'one': 'l1\nl2\n',
+        'many': 'l1\nl2\n\n',
+        'indented line': 'l1\n  l2',
+        'indented first line': '  l1\nl2',
+        'only line breaks': '\n\n',
+      });
+
+      expect(
+          yaml,
+          equals([
+            'none: |-',
+            '  l1',
+            '  l2',
+            'one: |',
+            '  l1',
+            '  l2',
+            'many: |+',
+            '  l1',
+            '  l2',
+            '  ',
+            'indented line: |-',
+            '  l1',
+            '    l2',
+            r'indented first line: "  l1\nl2"',
+            r'only line breaks: "\n\n"',
+            '',
+          ].join('\n')));
+    });
+
+    test('multiline document', () {
+      expect(YamlWriter().write('l1\n---\nl2'), equals('''
+|-
+  l1
+  ---
+  l2
+'''));
+
+      expect(YamlWriter(indentSize: 4).write('l1\nl2\n'), equals('''
+|
+    l1
+    l2
+'''));
+    });
+
+    test('escaped characters', () {
+      final tree = {
+        'cr': 'a\r\nb',
+        'esc': '\x1B[0m',
+        'quotes': '\x00 \\ " \'',
+        'line separator': 'a\u2028b',
+      };
+
+      // The same output for both, since single quotes don't allow escapes.
+      for (final quoteStyle in QuoteStyle.values) {
+        final yamlWriter = YamlWriter.config(
+          config: YamlWriterConfig(quoteStyle: quoteStyle),
+        );
+
+        expect(yamlWriter.write(tree), equals(r'''
+cr: "a\r\nb"
+esc: "\u001b[0m"
+quotes: "\u0000 \\ \" '"
+line separator: "a\u2028b"
+'''));
+      }
+    });
+
+    test('non-finite numbers', () {
+      final yaml = YamlWriter().write([
+        double.nan,
+        double.infinity,
+        double.negativeInfinity,
+        // Strings are quoted, to not be read as numbers:
+        '.nan',
+      ]);
+
+      expect(yaml, equals('''
+- .nan
+- .inf
+- -.inf
+- ".nan"
+'''));
+
+      final parsed = loadYaml(yaml) as List;
+      expect(parsed[0], isNaN);
+      expect(parsed[1], equals(double.infinity));
+      expect(parsed[2], equals(double.negativeInfinity));
+      expect(parsed[3], equals('.nan'));
+    });
+
+    test('allowUnquotedStrings', () {
+      final tree = {'a': 'x y', 'b': '1'};
+
+      expect(YamlWriter().write(tree), equals('''
+a: "x y"
+b: "1"
+'''));
+
+      expect(YamlWriter(allowUnquotedStrings: true).write(tree), equals('''
+a: x y
+b: "1"
 '''));
     });
 

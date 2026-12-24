@@ -27,7 +27,13 @@ class NumNode extends Node {
   NumNode(this.number);
 
   @override
-  List<String> toYaml(YamlContext context) => ['$number'];
+  List<String> toYaml(YamlContext context) {
+    // Dart's `NaN` and `Infinity` would be read back as strings.
+    if (number.isNaN) return ['.nan'];
+    if (number.isInfinite) return [number.isNegative ? '-.inf' : '.inf'];
+
+    return ['$number'];
+  }
 }
 
 class BoolNode extends Node {
@@ -46,38 +52,32 @@ class StringNode extends Node {
 
   @override
   List<String> toYaml(YamlContext context) {
-    List<String> yamlLines = [];
-    if (text.isEmpty) {
-      // if the text is empty, wrap with quotes.
-      final quote = context.config.quoteStyle.char;
-      yamlLines.add("$quote$quote");
-    } else if (text.contains('\n')) {
-      // if the text is multiline, use the vertical bar
-      bool endsWithLineBreak = text.endsWith('\n');
+    if (_isValidBlockText(text)) {
+      // The indicator after the vertical bar tells the reader what to do with
+      // the line breaks at the end: `-` drops them, none keeps a single one,
+      // and `+` keeps all of them.
+      final header = text.endsWith('\n\n')
+          ? '|+'
+          : text.endsWith('\n')
+              ? '|'
+              : '|-';
 
-      List<String> lines;
-      if (endsWithLineBreak) {
-        yamlLines.add('|');
-        lines = text.substring(0, text.length - 1).split('\n');
-      } else {
-        yamlLines.add('|-');
-        lines = text.split('\n');
-      }
+      // The last line break is already written by the end of the last line.
+      final content =
+          text.endsWith('\n') ? text.substring(0, text.length - 1) : text;
 
-      for (int index = 0; index < lines.length; index++) {
-        yamlLines.add(lines[index]);
-      }
-    } else {
-      if (!context.config.forceQuotedString && isValidUnquotedString(text)) {
-        // if forceQuotedString is false and the string is valid unquoted,
-        // don't use any quote
-        yamlLines.add(text);
-      } else {
-        yamlLines.add(_quote(text, context.config.quoteStyle));
-      }
+      return [header, ...content.split('\n')];
     }
 
-    return yamlLines;
+    if (!context.config.forceQuotedString &&
+        text.isNotEmpty &&
+        isValidUnquotedString(text)) {
+      // if forceQuotedString is false and the string is valid unquoted,
+      // don't use any quote
+      return [text];
+    }
+
+    return [_quote(text, context.config.quoteStyle)];
   }
 
   /// Returns [key] as a mapping key: plain if it is read back as the same
@@ -87,29 +87,69 @@ class StringNode extends Node {
       return key;
     }
 
-    if (key.contains(_lineBreakRegex)) {
-      // A key has to stay on one line, and only double quotes allow escapes.
-      return _quote(key, QuoteStyle.doubleQuote)
-          .replaceAll('\n', r'\n')
-          .replaceAll('\r', r'\r');
-    }
-
     return _quote(key, context.config.quoteStyle);
   }
 
-  static String _quote(String text, QuoteStyle style) => switch (style) {
-        QuoteStyle.singleQuote => "'${text.replaceAll("'", "''")}'",
-        QuoteStyle.doubleQuote =>
-          '"${text.replaceAll(r'\', r'\\').replaceAll('"', r'\"')}"',
+  /// Whether [text] is a multiline text that is read back unchanged when it is
+  /// written as a block (`|`). Used by [toYaml], which quotes the other ones.
+  static bool _isValidBlockText(String text) =>
+      text.contains('\n') &&
+      !text.contains(_ambiguousBlockIndentRegex) &&
+      // Line breaks are the only escaped characters that a block can hold.
+      !text.replaceAll('\n', '').contains(_escapedCharsRegex);
+
+  /// Matches a text whose first non-empty line starts with a space, or that has
+  /// only line breaks.
+  ///
+  /// The indentation of a block is detected from its first non-empty line, so
+  /// there the reader can't tell indentation from content.
+  static final _ambiguousBlockIndentRegex = RegExp(r'^\n*(?: |$)');
+
+  /// Returns [text] in quotes, always in a single line. Used for keys, and for
+  /// the values that can't be written as plain strings or blocks.
+  ///
+  /// Uses the preferred [style], unless [text] has characters that need to be
+  /// escaped: only double quotes allow escapes.
+  static String _quote(String text, QuoteStyle style) {
+    if (style == QuoteStyle.singleQuote && !text.contains(_escapedCharsRegex)) {
+      return "'${text.replaceAll("'", "''")}'";
+    }
+
+    final escaped = text
+        .replaceAll(r'\', r'\\')
+        .replaceAll('"', r'\"')
+        .replaceAllMapped(_escapedCharsRegex, (m) => _escapeChar(m[0]!));
+
+    return '"$escaped"';
+  }
+
+  /// Returns the double quotes escape of a [char] matched by
+  /// [_escapedCharsRegex]. Used by [_quote].
+  static String _escapeChar(String char) => switch (char) {
+        '\n' => r'\n',
+        '\r' => r'\r',
+        _ => '\\u${char.codeUnitAt(0).toRadixString(16).padLeft(4, '0')}',
       };
 
-  static final _lineBreakRegex = RegExp(r'[\n\r]');
+  /// Characters that are not read back if written as they are:
+  /// - Line breaks, that are normalized or folded into a space. This includes
+  ///   `\x85`, `\u2028` and `\u2029`, that are line breaks in YAML 1.1.
+  /// - Characters that are not allowed in a document: control characters
+  ///   (except tab), the byte order mark, `\uFFFE` and `\uFFFF`.
+  static final _escapedCharsRegex = RegExp(
+    r'[\x00-\x08\x0A-\x1F\x7F-\x9F\u2028\u2029\uFEFF\uFFFE\uFFFF]',
+  );
 
+  /// Matches the strings that are not read back as the same string if written
+  /// without quotes. See the rules at [isValidUnquotedString].
+  ///
+  /// The octal rule also allows spaces and a sign after `0o`, because
+  /// `package:yaml` reads strings like `0o 7` and `0o+7` as numbers.
   static final _invalidCharsRegex = RegExp(
     r'^(true|True|TRUE|false|False|FALSE|null|Null|NULL|~|\?|:|-)$|'
-    r'''^\s+|\s+$|\n|\r|^[{}\[\]>,&*#|@%!`"']|'''
+    r'''^\s+|\s+$|^[{}\[\]>,&*#|@%!`"']|'''
     r'^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?$|'
-    r'^0(?:o[0-7]+|x[\da-fA-F]+)$|'
+    r'^0(?:o\s*[-+]?[0-7]+|x[\da-fA-F]+)$|'
     r'^[-+]?\.(?:inf|Inf|INF)$|^\.(?:nan|NaN|NAN)$|'
     r'^(?:[-?]|---|\.\.\.)(?:\s|$)|:\s*$|:\s+\S|\s+#',
   );
@@ -168,7 +208,10 @@ class StringNode extends Node {
   /// ### Whitespace
   /// 1. Starting with one or more whitespace is invalid.
   /// 2. Ending with one or more whitespace is invalid.
-  /// 3. Containing \n, \t, \r is invalid.
+  /// 3. Containing \n or \r is invalid.
+  ///
+  /// ### Control characters
+  /// 1. Containing a character that needs to be escaped is invalid.
   ///
   /// ### Percentage
   /// 1. Starting with percentage is invalid.
@@ -178,7 +221,7 @@ class StringNode extends Node {
   /// 2. `true`, `false`, and `null` are invalid, also as `True` or `TRUE`.
   ///
   static bool isValidUnquotedString(String s) =>
-      !_invalidCharsRegex.hasMatch(s);
+      !_invalidCharsRegex.hasMatch(s) && !_escapedCharsRegex.hasMatch(s);
 }
 
 class ListNode extends Node {

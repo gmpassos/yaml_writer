@@ -21,6 +21,9 @@ class YamlWriterConfig {
 
   /// The quote to be used for quoting strings.
   /// Defaults to [QuoteStyle.doubleQuote], because single quotes are often used as apostrophes.
+  ///
+  /// Strings with characters that need to be escaped (like control characters)
+  /// always use double quotes, since single quotes don't allow escapes.
   final QuoteStyle quoteStyle;
 
   /// If `true`, it will force quoting of strings.

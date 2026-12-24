@@ -56,7 +56,15 @@ class YamlWriter extends Converter<Object?, String> {
     final context = YamlContext(
       config: config,
     );
-    final yaml = node.toYaml(context);
+    var yaml = node.toYaml(context);
+
+    if (node is StringNode) {
+      // A multiline text that is the whole document has no parent to indent it.
+      // Without indentation, a `---` or `...` line would end the document.
+      final indent = ' ' * config.indentSize;
+      yaml = [yaml.first, ...yaml.skip(1).map((line) => '$indent$line')];
+    }
+
     return '${yaml.join('\n')}\n';
   }
 
