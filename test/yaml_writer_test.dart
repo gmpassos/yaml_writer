@@ -317,6 +317,27 @@ l: {}
 '''));
     });
 
+    test('map keys', () {
+      final yaml = YamlWriter().write({
+        'plain key': 1,
+        '/users/{id}': 2,
+        '#general': 3,
+        '': 4,
+        '1': 5,
+        'a\nb': {'*.dart': 6},
+      });
+
+      expect(yaml, equals(r'''
+plain key: 1
+/users/{id}: 2
+"#general": 3
+"": 4
+"1": 5
+"a\nb":
+  "*.dart": 6
+'''));
+    });
+
     test('mixed', () {
       final yamlWriter = YamlWriter.config(
         config: YamlWriterConfig(

@@ -73,30 +73,57 @@ class StringNode extends Node {
         // don't use any quote
         yamlLines.add(text);
       } else {
-        var result = text;
-        switch (context.config.quoteStyle) {
-          case QuoteStyle.singleQuote:
-            result = result.replaceAll("'", "''");
-            yamlLines.add("'$result'");
-            break;
-          case QuoteStyle.doubleQuote:
-            result = result.replaceAll(r'\', r'\\').replaceAll('"', r'\"');
-            yamlLines.add('"$result"');
-            break;
-        }
+        yamlLines.add(_quote(text, context.config.quoteStyle));
       }
     }
 
     return yamlLines;
   }
 
+  /// Returns [key] as a mapping key: plain if it is read back as the same
+  /// string, otherwise quoted.
+  static String keyToYaml(String key, YamlContext context) {
+    if (key.isNotEmpty && isValidUnquotedString(key)) {
+      return key;
+    }
+
+    if (key.contains(_lineBreakRegex)) {
+      // A key has to stay on one line, and only double quotes allow escapes.
+      return _quote(key, QuoteStyle.doubleQuote)
+          .replaceAll('\n', r'\n')
+          .replaceAll('\r', r'\r');
+    }
+
+    return _quote(key, context.config.quoteStyle);
+  }
+
+  static String _quote(String text, QuoteStyle style) => switch (style) {
+        QuoteStyle.singleQuote => "'${text.replaceAll("'", "''")}'",
+        QuoteStyle.doubleQuote =>
+          '"${text.replaceAll(r'\', r'\\').replaceAll('"', r'\"')}"',
+      };
+
+  static final _lineBreakRegex = RegExp(r'[\n\r]');
+
   static final _invalidCharsRegex = RegExp(
-    r"^(true|false|null|~|\?|:|-)$|^\s+|\s+$|\n|\r|^[{}\[\]>,&*#|@%]|^-?(?:\d+(?:\.\d+)?|\.\d+)$|^(- |\? )|:\s*$|:\s+\S|\s+#",
+    r'^(true|True|TRUE|false|False|FALSE|null|Null|NULL|~|\?|:|-)$|'
+    r'''^\s+|\s+$|\n|\r|^[{}\[\]>,&*#|@%!`"']|'''
+    r'^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?$|'
+    r'^0(?:o[0-7]+|x[\da-fA-F]+)$|'
+    r'^[-+]?\.(?:inf|Inf|INF)$|^\.(?:nan|NaN|NAN)$|'
+    r'^(?:[-?]|---|\.\.\.)(?:\s|$)|:\s*$|:\s+\S|\s+#',
   );
 
   /// ## Quoting Rules
   /// ### Numbers
   /// 1. Integer and decimals (including negative) are invalid.
+  /// 2. Exponents, hexadecimals, octals, infinity and NaN are invalid.
+  ///
+  /// ### Quotes
+  /// 1. Starting with a single or double quote is invalid.
+  ///
+  /// ### Exclamation mark and backtick
+  /// 1. Starting with exclamation mark or backtick is invalid.
   ///
   /// ### at sign
   /// 1. Starting with at sign is invalid.
@@ -108,6 +135,7 @@ class StringNode extends Node {
   /// ### Dash
   /// 1. Only a single dash is invalid.
   /// 2. Starting with dash+whitespace is invalid.
+  /// 3. A document marker (`---` or `...`), alone or before whitespace, is invalid.
   ///
   /// ### Colon
   /// 1. Only a single colon is invalid.
@@ -147,7 +175,7 @@ class StringNode extends Node {
   ///
   /// ### Builtin Literal
   /// 1. Only a single tide is invalid.
-  /// 2. `true`, `false`, and `null` are invalid.
+  /// 2. `true`, `false`, and `null` are invalid, also as `True` or `TRUE`.
   ///
   static bool isValidUnquotedString(String s) =>
       !_invalidCharsRegex.hasMatch(s);
@@ -202,7 +230,7 @@ class MapNode extends Node {
     final List<String> lines = [];
 
     for (final entry in subnodesMap.entries) {
-      final key = entry.key;
+      final key = StringNode.keyToYaml(entry.key, context);
       final node = entry.value;
 
       final nodeYaml = node.toYaml(context);
