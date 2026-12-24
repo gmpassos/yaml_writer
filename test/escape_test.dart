@@ -143,6 +143,18 @@ void main() {
       }
     });
 
+    test("Check long sequences of spaces and line breaks", () {
+      // Takes some milliseconds, but many seconds if the time is quadratic.
+      final stopwatch = Stopwatch()..start();
+
+      for (final sequence in [' ' * 30000, '\r\n' * 15000, '\n' * 30000]) {
+        final text = 'a${sequence}b';
+        YamlWriter.config().write({text: text});
+      }
+
+      expect(stopwatch.elapsed, lessThan(Duration(seconds: 5)));
+    });
+
     test("Check escape", () {
       void checkEscape(YamlWriter writer) {
         _check(writer, r'I have slash \ here');

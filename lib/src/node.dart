@@ -146,13 +146,17 @@ class StringNode extends Node {
   ///
   /// The octal rule also allows spaces and a sign after `0o`, because
   /// `package:yaml` reads strings like `0o 7` and `0o+7` as numbers.
+  ///
+  /// The rules that are not at the start of the string match a single `\s`, and
+  /// not `\s+`: it accepts the same strings, but `\s+$` and `\s+#` take a
+  /// quadratic time on a long sequence of spaces.
   static final _invalidCharsRegex = RegExp(
     r'^(true|True|TRUE|false|False|FALSE|null|Null|NULL|~|\?|:|-)$|'
-    r'''^\s+|\s+$|^[{}\[\]>,&*#|@%!`"']|'''
+    r'''^\s|\s$|^[{}\[\]>,&*#|@%!`"']|'''
     r'^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?$|'
     r'^0(?:o\s*[-+]?[0-7]+|x[\da-fA-F]+)$|'
     r'^[-+]?\.(?:inf|Inf|INF)$|^\.(?:nan|NaN|NAN)$|'
-    r'^(?:[-?]|---|\.\.\.)(?:\s|$)|:\s*$|:\s+\S|\s+#',
+    r'^(?:[-?]|---|\.\.\.)(?:\s|$)|:$|:\s|\s#',
   );
 
   /// ## Quoting Rules
