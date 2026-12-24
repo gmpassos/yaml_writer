@@ -365,6 +365,7 @@ plain key: 1
         'many': 'l1\nl2\n\n',
         'indented line': 'l1\n  l2',
         'indented first line': '  l1\nl2',
+        'tab in first line': '\n\tl1',
         'only line breaks': '\n\n',
       });
 
@@ -385,6 +386,7 @@ plain key: 1
             '  l1',
             '    l2',
             r'indented first line: "  l1\nl2"',
+            'tab in first line: "\\n\tl1"',
             r'only line breaks: "\n\n"',
             '',
           ].join('\n')));

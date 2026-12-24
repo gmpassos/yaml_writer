@@ -8,7 +8,7 @@ Fixes for documents that couldn't be read back, or were read back with different
   and strings that are read as other types (`1e5`, `0x1F`, `0o17`, `+1`, `.inf`, `.nan`, `True`, `NULL`...).
 - Multiline strings:
   - Preserve all the line breaks at the end of the text (using `|+`).
-  - Texts that start with a space, or that have only line breaks, are now written in double quotes.
+  - Texts that start with a space or a tab, or that have only line breaks, are now written in double quotes.
   - A multiline text that is the whole document is now indented, allowing lines like `---`.
 - Strings with `\r`, control characters, or other characters that need to be escaped are now written in double quotes,
   regardless of the `QuoteStyle`.

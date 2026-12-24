@@ -98,12 +98,13 @@ class StringNode extends Node {
       // Line breaks are the only escaped characters that a block can hold.
       !text.replaceAll('\n', '').contains(_escapedCharsRegex);
 
-  /// Matches a text whose first non-empty line starts with a space, or that has
-  /// only line breaks.
+  /// Matches a text whose first non-empty line starts with a space or a tab, or
+  /// that has only line breaks.
   ///
   /// The indentation of a block is detected from its first non-empty line, so
-  /// there the reader can't tell indentation from content.
-  static final _ambiguousBlockIndentRegex = RegExp(r'^\n*(?: |$)');
+  /// there the reader can't tell indentation from content. A tab is accepted by
+  /// `package:yaml`, but is an error for `libyaml` (used by Ruby and Python).
+  static final _ambiguousBlockIndentRegex = RegExp(r'^\n*(?:[ \t]|$)');
 
   /// Returns [text] in quotes, always in a single line. Used for keys, and for
   /// the values that can't be written as plain strings or blocks.
