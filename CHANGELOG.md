@@ -1,3 +1,7 @@
+## 2.1.2
+
+- Maps with keys that are not a `String` (numbers, booleans, `null` or objects with `toJson`) no longer throw a type error.
+
 ## 2.1.1
 
 Fixes for documents that couldn't be read back, or were read back with different values:

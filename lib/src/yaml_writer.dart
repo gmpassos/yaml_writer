@@ -80,7 +80,8 @@ class YamlWriter extends Converter<Object?, String> {
     } else if (object is List) {
       return ListNode(object.map(_parseNode).toList());
     } else if (object is Map) {
-      return MapNode(object.map((k, v) => MapEntry(k, _parseNode(v))));
+      return MapNode(
+          object.map((k, v) => MapEntry(_parseNode(k), _parseNode(v))));
     } else {
       return _parseNode(toEncodable(object));
     }

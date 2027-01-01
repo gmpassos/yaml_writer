@@ -262,7 +262,7 @@ class ListNode extends Node {
 }
 
 class MapNode extends Node {
-  final Map<String, Node> subnodesMap;
+  final Map<Node, Node> subnodesMap;
 
   MapNode(this.subnodesMap);
 
@@ -278,7 +278,7 @@ class MapNode extends Node {
     final List<String> lines = [];
 
     for (final entry in subnodesMap.entries) {
-      final key = StringNode.keyToYaml(entry.key, context);
+      final key = _keyToYaml(entry.key, context);
       final node = entry.value;
 
       final nodeYaml = node.toYaml(context);
@@ -299,5 +299,19 @@ class MapNode extends Node {
     }
 
     return lines;
+  }
+
+  /// Returns the text of a mapping key. Numbers, booleans and `null` are written
+  /// plain, so they are read back with the same type.
+  static String _keyToYaml(Node key, YamlContext context) {
+    if (key is StringNode) {
+      return StringNode.keyToYaml(key.text, context);
+    }
+
+    if (key.requiresNewLine) {
+      throw ArgumentError('A list or a map can\'t be used as a key.');
+    }
+
+    return key.toYaml(context).single;
   }
 }
